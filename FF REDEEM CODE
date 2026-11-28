@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FF TopUp & Redeem — Official Rewards</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    body {
+      background: radial-gradient(circle at top, #131c31 0%, #070b14 55%, #04060c 100%);
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-card {
+      background: linear-gradient(155deg, rgba(30, 41, 59, 0.68) 0%, rgba(15, 23, 42, 0.92) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+    }
+    .gold-btn {
+      background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
+      box-shadow: 0 6px 20px -4px rgba(245, 158, 11, 0.45);
+    }
+    .cyan-btn {
+      background: linear-gradient(135deg, #22d3ee 0%, #0284c7 100%);
+      box-shadow: 0 6px 20px -4px rgba(6, 182, 212, 0.4);
+    }
+    .emerald-btn {
+      background: linear-gradient(135deg, #34d399 0%, #059669 100%);
+      box-shadow: 0 6px 20px -4px rgba(16, 185, 129, 0.4);
+    }
+    .wheel-spin {
+      transition: transform 4.2s cubic-bezier(0.15, 0.85, 0.15, 1);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: 0 0 18px 2px rgba(245, 158, 11, 0.55); }
+    }
+    .glow-ring { animation: pulseGlow 2.5s infinite; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col max-w-md mx-auto relative border-x border-slate-800/70">
+
+  <!-- Maintenance Mode Screen -->
+  <div id="maintenanceOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center">
+    <div class="w-16 h-16 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-3xl mb-4">🛠️</div>
+    <h2 class="text-xl font-extrabold text-white mb-2">Server Maintenance</h2>
+    <p class="text-sm text-slate-400 mb-6">Admin abhi app update kar rahe hain. Kripya thodi der baad wapas aayein.</p>
+    <a id="maintTelegramBtn" href="#" target="_blank" class="px-5 py-2.5 rounded-xl bg-sky-500 text-white font-bold text-sm">Join Telegram Channel</a>
+  </div>
+
+  <!-- Banned User Screen -->
+  <div id="bannedOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center">
+    <div class="w-16 h-16 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-3xl mb-4">🚫</div>
+    <h2 class="text-xl font-extrabold text-rose-400 mb-2">Account Blocked</h2>
+    <p class="text-sm text-slate-400 mb-6">Aapka account Admin dwara suspend kiya gaya hai. Help ke liye contact karein.</p>
+    <a id="banSupportBtn" href="#" target="_blank" class="px-5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold text-sm">Contact Admin</a>
+  </div>
+
+  <!-- Top Sticky Header -->
+  <header class="sticky top-0 z-30 glass px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 rounded-xl gold-btn flex items-center justify-center font-extrabold text-slate-950 text-lg tracking-tighter">
+        FF
+      </div>
+      <div>
+        <div class="flex items-center gap-1.5">
+          <h1 id="appTitleDisplay" class="font-extrabold text-sm text-white leading-tight">FF TopUp & Redeem</h1>
+          <span id="syncDot" title="Firebase Live Sync" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        </div>
+        <p class="text-[11px] text-slate-400 mono" id="userIdBadge">ID: FFU------</p>
+      </div>
+    </div>
+
+    <!-- Clean Wallet Balance Badge -->
+    <div class="px-3.5 py-1.5 rounded-full bg-slate-900/95 border border-amber-500/40 flex items-center gap-2 shadow-inner">
+      <span class="text-[11px] text-slate-400 font-semibold">Wallet</span>
+      <span id="walletBalance" class="text-sm font-extrabold text-amber-400">₹0.00</span>
+    </div>
+  </header>
+
+  <!-- Live Notice Bar -->
+  <div class="bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border-b border-amber-500/20 px-3 py-1.5 flex items-center gap-2 overflow-hidden">
+    <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 shrink-0">NOTICE</span>
+    <marquee id="liveNoticeText" class="text-xs text-amber-200 font-medium" scrollamount="4">
+      Roz subah ₹1.00 Daily Bonus claim karein aur games khel kar ₹50 hote hi 16-digit Redeem Code ya Diamond Top-Up payein!
+    </marquee>
+  </div>
+
+  <!-- Main Body -->
+  <main class="flex-1 p-4 space-y-5 pb-24">
+
+    <!-- Player Profile Card -->
+    <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center font-extrabold text-slate-950 text-base shadow-md" id="userAvatar">P</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <p id="userNameDisplay" class="text-sm font-extrabold text-white">Player</p>
+            <button onclick="window.editUserName()" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-cyan-400 border border-slate-700">✏️ Edit</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">Lifetime Earned: <span id="totalEarnedDisplay" class="text-emerald-400 font-bold">₹0.00</span></p>
+        </div>
+      </div>
+      <div class="text-right bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-800">
+        <p class="text-[9px] uppercase tracking-wider text-slate-400">Min Redeem</p>
+        <p id="minRedeemBadge" class="text-sm font-extrabold text-amber-400">₹50</p>
+      </div>
+    </div>
+
+    <!-- Redeem Progress Tracker -->
+    <div class="glass-card rounded-2xl p-4">
+      <div class="flex justify-between items-center mb-2">
+        <span class="text-xs font-bold text-slate-200">🎯 Redeem Milestone</span>
+        <span id="progressText" class="text-xs font-extrabold text-amber-400">₹0.00 / ₹50.00</span>
+      </div>
+      <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-800">
+        <div id="progressBar" class="h-full gold-btn rounded-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+      <div class="mt-2.5 flex items-center justify-between">
+        <p id="goalHint" class="text-[11px] text-slate-400">₹50.00 complete hote hi redeem unlock hoga</p>
+        <button onclick="window.switchTab('redeem')" class="text-xs font-extrabold text-amber-400 hover:text-amber-300">Redeem →</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: HOME (Daily ₹1 Check-In + Mini Games) -->
+    <section id="tab-home" class="space-y-5">
+
+      <!-- Daily ₹1 Check-In Card (Resets at 12:00 AM) -->
+      <div class="glass-card rounded-2xl p-4 border-amber-500/25 relative overflow-hidden">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">Daily Reward</span>
+            <h2 class="text-base font-extrabold text-white mt-1">🎁 Daily ₹1.00 Check-In</h2>
+          </div>
+          <div class="text-right">
+            <p class="text-[10px] text-slate-400">Resets at 12:00 AM</p>
+            <p id="resetCountdown" class="text-xs font-bold text-cyan-400 mono">--:--:--</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/80 rounded-xl p-3.5 border border-slate-800/90 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-2xl font-extrabold text-amber-400" id="dailyAmountDisplay">₹1.00</div>
+            <p id="dailyStatusSub" class="text-[11px] text-slate-400">Aaj ka daily bonus claim karein</p>
+          </div>
+          <button id="btnDailyClaim" onclick="window.claimDaily()" class="px-5 py-3 rounded-xl gold-btn text-slate-950 font-extrabold text-xs active:scale-95 transition glow-ring shrink-0">
+            Claim ₹1.00
+          </button>
+        </div>
+      </div>
+
+      <!-- Play & Earn Games -->
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
+            <span>🎮</span> Play & Earn Real Cash
+          </h2>
+          <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">Resets 12 AM</span>
+        </div>
+
+        <div class="space-y-3">
+          <!-- Game 1: Lucky Spin -->
+          <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-2xl">🎡</div>
+              <div>
+                <h3 class="text-sm font-extrabold text-white">FF Lucky Spin Wheel</h3>
+                <p class="text-[11px] text-slate-400">Win ₹0.25 to ₹2.00 • <span id="spinLeftText" class="text-amber-400 font-bold">5 left</span></p>
+              </div>
+            </div>
+            <button onclick="window.openGameModal('spin')" class="px-4 py-2 rounded-xl gold-btn text-slate-950 font-extrabold text-xs active:scale-95 transition">Spin</button>
+          </div>
+
+          <!-- Game 2: Headshot Aim -->
+          <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-2xl">🎯</div>
+              <div>
+                <h3 class="text-sm font-extrabold text-white">Booyah Headshot Aim</h3>
+                <p class="text-[11px] text-slate-400">Hit 8 targets in 12s (₹0.75) • <span id="aimLeftText" class="text-cyan-400 font-bold">5 left</span></p>
+              </div>
+            </div>
+            <button onclick="window.openGameModal('aim')" class="px-4 py-2 rounded-xl cyan-btn text-white font-extrabold text-xs active:scale-95 transition">Play</button>
+          </div>
+
+          <!-- Game 3: Diamond Crate Scratch -->
+          <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-2xl">💎</div>
+              <div>
+                <h3 class="text-sm font-extrabold text-white">Diamond Crate Scratch</h3>
+                <p class="text-[11px] text-slate-400">Scratch & win up to ₹1.00 • <span id="scratchLeftText" class="text-emerald-400 font-bold">5 left</span></p>
+              </div>
+            </div>
+            <button onclick="window.openGameModal('scratch')" class="px-4 py-2 rounded-xl emerald-btn text-slate-950 font-extrabold text-xs active:scale-95 transition">Open</button>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- TAB 2: REDEEM STORE -->
+    <section id="tab-redeem" class="hidden space-y-4">
+      <div class="glass-card rounded-2xl p-4 border-amber-500/30">
+        <h2 class="text-base font-extrabold text-white mb-1">🎁 Official Redeem Store</h2>
+        <p class="text-xs text-slate-400">Minimum <span id="storeMinText" class="text-amber-400 font-extrabold">₹50</span> balance hone par aap 16-digit Google Play Redeem Code ya Direct UID Diamonds le sakte hain.</p>
+      </div>
+
+      <div class="space-y-3">
+        <!-- Pack 1 -->
+        <div class="glass-card rounded-2xl p-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-2xl">💳</div>
+            <div>
+              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">16-Digit Voucher</span>
+              <h3 class="text-sm font-extrabold text-white mt-1">₹50 Google Play Redeem Code</h3>
+              <p class="text-[11px] text-slate-400">16-digit alphanumeric code in Passbook</p>
+            </div>
+          </div>
+          <button onclick="window.openRedeemModal('₹50 Google Play Redeem Code', 50, 'Email / WhatsApp Number')" class="px-4 py-2.5 rounded-xl emerald-btn text-slate-950 font-extrabold text-xs">₹50</button>
+        </div>
+
+        <!-- Pack 2 -->
+        <div class="glass-card rounded-2xl p-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-2xl">💎</div>
+            <div>
+              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-400">Direct UID</span>
+              <h3 class="text-sm font-extrabold text-white mt-1">80 FF Diamonds Top-Up</h3>
+              <p class="text-[11px] text-slate-400">Direct Free Fire UID Top-Up</p>
+            </div>
+          </div>
+          <button onclick="window.openRedeemModal('80 FF Diamonds Top-Up', 50, 'Free Fire Player UID')" class="px-4 py-2.5 rounded-xl cyan-btn text-white font-extrabold text-xs">₹50</button>
+        </div>
+
+        <!-- Pack 3 -->
+        <div class="glass-card rounded-2xl p-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-2xl">👑</div>
+            <div>
+              <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-400">Pro Voucher</span>
+              <h3 class="text-sm font-extrabold text-white mt-1">₹100 Google Play Redeem Code</h3>
+              <p class="text-[11px] text-slate-400">16-digit code for Membership / Airdrop</p>
+            </div>
+          </div>
+          <button onclick="window.openRedeemModal('₹100 Google Play Redeem Code', 100, 'Email / WhatsApp Number')" class="px-4 py-2.5 rounded-xl gold-btn text-slate-950 font-extrabold text-xs">₹100</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PASSBOOK & REDEEM CODES -->
+    <section id="tab-history" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-extrabold text-white">📜 Passbook & Redeem Codes</h2>
+        <span class="text-[11px] text-emerald-400 font-semibold">● Live Synced</span>
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Your Redeem Requests & 16-Digit Codes</h3>
+        <div id="withdrawalList" class="space-y-2.5">
+          <div class="glass-card rounded-xl p-4 text-center text-xs text-slate-400">Abhi tak koi redeem request nahi hai.</div>
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-2">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-cyan-400">Wallet Earnings History</h3>
+        <div id="historyList" class="space-y-2">
+          <div class="glass-card rounded-xl p-4 text-center text-xs text-slate-400">Daily check-in claim karein ya games khelein!</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trusted Footer -->
+    <footer class="mt-8 pt-6 border-t border-slate-800/80 text-center space-y-4">
+      <div class="grid grid-cols-3 gap-2">
+        <div class="glass-card rounded-xl p-2.5">
+          <div class="text-base">🔒</div>
+          <div class="text-[10px] font-extrabold text-slate-200 mt-0.5">100% Safe</div>
+          <div class="text-[9px] text-slate-400">No Password Needed</div>
+        </div>
+        <div class="glass-card rounded-xl p-2.5">
+          <div class="text-base">⚡</div>
+          <div class="text-[10px] font-extrabold text-slate-200 mt-0.5">16-Digit Codes</div>
+          <div class="text-[9px] text-slate-400">Verified Delivery</div>
+        </div>
+        <div class="glass-card rounded-xl p-2.5">
+          <div class="text-base">🛡️</div>
+          <div class="text-[10px] font-extrabold text-slate-200 mt-0.5">Admin Support</div>
+          <div class="text-[9px] text-slate-400">24/7 Helpdesk</div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-2.5 text-xs">
+        <a id="footerTelegram" href="#" target="_blank" class="px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-400 border border-sky-500/30 font-bold">Telegram</a>
+        <a id="footerWhatsapp" href="#" target="_blank" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">WhatsApp</a>
+        <a id="footerEmail" href="mailto:support@fftopup.in" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-bold">Email Support</a>
+      </div>
+
+      <div class="flex justify-center gap-4 text-[11px] text-slate-400">
+        <button onclick="alert('Privacy Policy: Hum kabhi bhi aapka Free Fire password nahi mangte.')" class="hover:text-white">Privacy Policy</button>
+        <span>•</span>
+        <button onclick="alert('Terms: Ek device par ek hi account allowed hai.')" class="hover:text-white">Terms</button>
+        <span>•</span>
+        <button onclick="alert('Disclaimer: Independent gaming rewards platform.')" class="hover:text-white">Disclaimer</button>
+      </div>
+
+      <p class="text-[10px] text-slate-500 pb-2">© 2026 <span id="footerBrandName">FF TopUp & Redeem</span>. All Rights Reserved.</p>
+    </footer>
+
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto glass border-t border-slate-800 px-6 py-2.5 flex items-center justify-around z-30">
+    <button onclick="window.switchTab('home')" id="nav-home" class="flex flex-col items-center gap-1 text-amber-400">
+      <span class="text-lg">🏠</span>
+      <span class="text-[10px] font-extrabold">Earn</span>
+    </button>
+    <button onclick="window.switchTab('redeem')" id="nav-redeem" class="flex flex-col items-center gap-1 text-slate-400 hover:text-white">
+      <span class="text-lg">🎁</span>
+      <span class="text-[10px] font-extrabold">Redeem</span>
+    </button>
+    <button onclick="window.switchTab('history')" id="nav-history" class="flex flex-col items-center gap-1 text-slate-400 hover:text-white">
+      <span class="text-lg">📜</span>
+      <span class="text-[10px] font-extrabold">Passbook</span>
+    </button>
+  </nav>
+
+  <!-- GAME MODAL -->
+  <div id="gameModal" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-sm rounded-3xl p-5 relative">
+      <button onclick="window.closeGameModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center text-sm font-bold">✕</button>
+      <div id="gameModalBody"></div>
+    </div>
+  </div>
+
+  <!-- REDEEM MODAL -->
+  <div id="redeemModal" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-sm rounded-3xl p-5 relative space-y-4">
+      <button onclick="window.closeRedeemModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 text-slate-300 flex items-center justify-center text-sm font-bold">✕</button>
+      <div>
+        <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-400">Confirm Redeem</span>
+        <h3 id="redeemItemTitle" class="text-lg font-extrabold text-white mt-1">₹50 Google Play Code</h3>
+        <p class="text-xs text-slate-400">Wallet Deduction: <span id="redeemItemCost" class="text-amber-400 font-bold">₹50</span></p>
+      </div>
+      <div>
+        <label id="redeemInputLabel" class="block text-xs font-bold text-slate-300 mb-1.5">Enter Email / WhatsApp</label>
+        <input id="redeemDestinationInput" type="text" placeholder="Enter your UID / Email / WhatsApp" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-500" />
+      </div>
+      <button onclick="window.submitRedeemRequest()" class="w-full py-3 rounded-xl gold-btn text-slate-950 font-extrabold text-sm">Confirm & Redeem Now</button>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 border border-amber-500/50 text-xs font-bold text-white shadow-2xl whitespace-nowrap"></div>
+
+  <!-- FIREBASE & APP SCRIPT -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, addDoc, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBKIjGZwH7KI2kAMJ_15yHzIFe3O_WB8s4",
+      authDomain: "ff-redeem-code-fe5f3.firebaseapp.com",
+      projectId: "ff-redeem-code-fe5f3",
+      storageBucket: "ff-redeem-code-fe5f3.firebasestorage.app",
+      messagingSenderId: "376930085648",
+      appId: "1:376930085648:web:c7539e3007186b9ea4d395",
+      measurementId: "G-NDGJFT68VH"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    try { getAnalytics(app); } catch (e) {}
+    const db = getFirestore(app);
+
+    // Local Date Helper (YYYY-MM-DD in local time so 12:00 AM reset is exact)
+    function getLocalDateKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Generate 16-digit alphanumeric code formatted as XXXX-XXXX-XXXX-XXXX
+    function generate16DigitCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let raw = '';
+      for (let i = 0; i < 16; i++) {
+        raw += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return raw.match(/.{1,4}/g).join('-');
+    }
+
+    // Persistent User ID
+    let uid = localStorage.getItem('ff_user_uid');
+    if (!uid) {
+      uid = 'FFU' + Math.floor(100000 + Math.random() * 900000);
+      localStorage.setItem('ff_user_uid', uid);
+    }
+
+    let appSettings = {
+      appName: 'FF TopUp & Redeem',
+      minRedeem: 50,
+      dailyReward: 1,
+      autoCodeMode: true,
+      noticeText: 'Roz ₹1.00 Daily Bonus claim karein (12:00 AM reset) aur games khel kar ₹50 hote hi 16-digit Redeem Code payein!',
+      supportEmail: 'support@fftopup.in',
+      telegramLink: 'https://t.me/telegram',
+      whatsappLink: 'https://wa.me/910000000000',
+      maintenanceMode: false
+    };
+
+    let userData = JSON.parse(localStorage.getItem('ff_user_data_v2')) || {
+      uid: uid,
+      name: 'Player_' + uid.slice(-4),
+      balance: 0,
+      totalEarned: 0,
+      banned: false,
+      lastClaimDate: getLocalDateKey(),
+      dailyClaimed: false,
+      spinLeft: 5,
+      aimLeft: 5,
+      scratchLeft: 5,
+      history: []
+    };
+
+    function checkMidnightReset() {
+      const today = getLocalDateKey();
+      if (userData.lastClaimDate !== today) {
+        userData.lastClaimDate = today;
+        userData.dailyClaimed = false;
+        userData.spinLeft = 5;
+        userData.aimLeft = 5;
+        userData.scratchLeft = 5;
+        saveUserData();
+      }
+    }
+
+    // Live Countdown until 12:00 AM
+    setInterval(() => {
+      checkMidnightReset();
+      const now = new Date();
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      const diff = midnight - now;
+      const hrs = String(Math.floor(diff / 3600000)).padStart(2, '0');
+      const mins = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+      const secs = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+      const el = document.getElementById('resetCountdown');
+      if (el) el.textContent = `${hrs}:${mins}:${secs}`;
+    }, 1000);
+
+    let selectedRedeem = null;
+
+    async function initFirebaseSync() {
+      checkMidnightReset();
+      renderUI();
+
+      // 1. Live App Settings Listener
+      onSnapshot(doc(db, "config", "app_settings"), (snap) => {
+        if (snap.exists()) {
+          appSettings = { ...appSettings, ...snap.data() };
+          renderUI();
+        }
+      }, (err) => console.warn("Settings sync warning:", err));
+
+      // 2. Register & Sync User Document
+      const userRef = doc(db, "users", uid);
+      try {
+        const snap = await getDoc(userRef);
+        if (!snap.exists()) {
+          await setDoc(userRef, {
+            ...userData,
+            createdAt: serverTimestamp(),
+            lastActive: serverTimestamp()
+          });
+        }
+      } catch (e) {
+        console.warn("Initial user write warning:", e);
+      }
+
+      onSnapshot(userRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const remote = docSnap.data();
+          userData = {
+            ...userData,
+            ...remote,
+            uid: uid,
+            name: remote.name || userData.name || ('Player_' + uid.slice(-4))
+          };
+          checkMidnightReset();
+          localStorage.setItem('ff_user_data_v2', JSON.stringify(userData));
+          renderUI();
+        }
+      }, (err) => console.warn("User sync warning:", err));
+
+      // 3. Live Withdrawals Listener
+      const wQuery = query(collection(db, "withdrawals"), where("uid", "==", uid));
+      onSnapshot(wQuery, (snapshot) => {
+        const list = [];
+        snapshot.forEach(d => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        renderWithdrawals(list);
+      }, (err) => console.warn("Withdrawals sync warning:", err));
+    }
+
+    async function saveUserData() {
+      localStorage.setItem('ff_user_data_v2', JSON.stringify(userData));
+      renderUI();
+      try {
+        await setDoc(doc(db, "users", uid), {
+          ...userData,
+          lastActive: serverTimestamp()
+        }, { merge: true });
+      } catch (e) {
+        console.warn("Save sync error:", e);
+      }
+    }
+
+    function renderUI() {
+      document.getElementById('maintenanceOverlay').classList.toggle('hidden', !appSettings.maintenanceMode);
+      document.getElementById('bannedOverlay').classList.toggle('hidden', !userData.banned);
+
+      document.getElementById('appTitleDisplay').textContent = appSettings.appName || 'FF TopUp & Redeem';
+      document.getElementById('footerBrandName').textContent = appSettings.appName || 'FF TopUp & Redeem';
+      document.getElementById('liveNoticeText').textContent = appSettings.noticeText;
+      document.getElementById('minRedeemBadge').textContent = '₹' + appSettings.minRedeem;
+      document.getElementById('storeMinText').textContent = '₹' + appSettings.minRedeem;
+
+      const dRew = Number(appSettings.dailyReward) || 1;
+      document.getElementById('dailyAmountDisplay').textContent = '₹' + dRew.toFixed(2);
+
+      document.getElementById('footerTelegram').href = appSettings.telegramLink || '#';
+      document.getElementById('maintTelegramBtn').href = appSettings.telegramLink || '#';
+      document.getElementById('footerWhatsapp').href = appSettings.whatsappLink || '#';
+      document.getElementById('banSupportBtn').href = appSettings.whatsappLink || '#';
+      document.getElementById('footerEmail').href = 'mailto:' + (appSettings.supportEmail || 'support@fftopup.in');
+
+      // Show User ID & Name clearly
+      document.getElementById('userIdBadge').textContent = 'ID: ' + userData.uid;
+      document.getElementById('userNameDisplay').textContent = userData.name || ('Player_' + userData.uid.slice(-4));
+      document.getElementById('userAvatar').textContent = (userData.name || 'P')[0].toUpperCase();
+      document.getElementById('walletBalance').textContent = '₹' + Number(userData.balance || 0).toFixed(2);
+      document.getElementById('totalEarnedDisplay').textContent = '₹' + Number(userData.totalEarned || 0).toFixed(2);
+
+      // Progress Bar
+      const minR = Number(appSettings.minRedeem) || 50;
+      const bal = Number(userData.balance || 0);
+      const pct = Math.min(100, (bal / minR) * 100);
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('progressText').textContent = `₹${bal.toFixed(2)} / ₹${minR.toFixed(2)}`;
+      document.getElementById('goalHint').textContent = bal >= minR
+        ? '🎉 Redeem Unlocked! Store se abhi 16-digit code lein!'
+        : `₹${(minR - bal).toFixed(2)} aur earn karein redeem unlock karne ke liye`;
+
+      // Daily ₹1 Button State
+      const btnDaily = document.getElementById('btnDailyClaim');
+      const subDaily = document.getElementById('dailyStatusSub');
+      if (userData.dailyClaimed) {
+        btnDaily.textContent = '✓ Claimed Today';
+        btnDaily.disabled = true;
+        btnDaily.className = 'px-4 py-3 rounded-xl bg-slate-800 text-slate-400 font-bold text-xs cursor-not-allowed shrink-0';
+        subDaily.textContent = '12:00 AM ke baad phir ₹' + dRew.toFixed(2) + ' milega';
+      } else {
+        btnDaily.textContent = `Claim ₹${dRew.toFixed(2)}`;
+        btnDaily.disabled = false;
+        btnDaily.className = 'px-5 py-3 rounded-xl gold-btn text-slate-950 font-extrabold text-xs active:scale-95 transition glow-ring shrink-0';
+        subDaily.textContent = 'Aaj ka ₹' + dRew.toFixed(2) + ' bonus ready hai!';
+      }
+
+      // Game Limits
+      document.getElementById('spinLeftText').textContent = `${userData.spinLeft} left`;
+      document.getElementById('aimLeftText').textContent = `${userData.aimLeft} left`;
+      document.getElementById('scratchLeftText').textContent = `${userData.scratchLeft} left`;
+
+      // Earnings History
+      const hList = document.getElementById('historyList');
+      if (userData.history && userData.history.length > 0) {
+        hList.innerHTML = userData.history.slice(0, 20).map(item => `
+          <div class="glass-card rounded-xl p-3 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-white">${item.title}</p>
+              <p class="text-[10px] text-slate-400">${item.time}</p>
+            </div>
+            <span class="text-xs font-extrabold ${item.amount >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+              ${item.amount >= 0 ? '+' : '-'}₹${Math.abs(item.amount).toFixed(2)}
+            </span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderWithdrawals(list) {
+      const container = document.getElementById('withdrawalList');
+      if (!list.length) {
+        container.innerHTML = `<div class="glass-card rounded-xl p-4 text-center text-xs text-slate-400">Abhi tak koi redeem request nahi hai.</div>`;
+        return;
+      }
+      container.innerHTML = list.map(w => {
+        const badgeColor = w.status === 'Approved' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                           w.status === 'Rejected' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30';
+        return `
+          <div class="glass-card rounded-2xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-white">${w.item}</span>
+              <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${badgeColor}">${w.status}</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Target: <span class="text-slate-200 font-semibold">${w.destination}</span> • ₹${w.amount}</p>
+            ${w.redeemCode ? `
+              <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-[9px] uppercase font-bold text-emerald-400">16-Digit Redeem Code</p>
+                  <p class="text-xs mono font-bold text-white tracking-wider select-all">${w.redeemCode}</p>
+                </div>
+                <button onclick="navigator.clipboard.writeText('${w.redeemCode}'); alert('Redeem Code Copied: ${w.redeemCode}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[10px]">Copy</button>
+              </div>
+            ` : `<p class="text-[10px] text-amber-400/90">⏳ Admin verification ke baad 16-digit code yaha show hoga...</p>`}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addCash(amount, reason) {
+      userData.balance = Number((Number(userData.balance || 0) + amount).toFixed(2));
+      if (amount > 0) {
+        userData.totalEarned = Number((Number(userData.totalEarned || 0) + amount).toFixed(2));
+      }
+      userData.history = userData.history || [];
+      userData.history.unshift({
+        title: reason,
+        amount: amount,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' • ' + getLocalDateKey()
+      });
+      saveUserData();
+    }
+
+    window.claimDaily = function() {
+      checkMidnightReset();
+      if (userData.dailyClaimed) {
+        showToast('⏳ Aaj ka ₹1 claim ho chuka hai! 12:00 AM par reset hoga.');
+        return;
+      }
+      const reward = Number(appSettings.dailyReward) || 1;
+      userData.dailyClaimed = true;
+      userData.lastClaimDate = getLocalDateKey();
+      addCash(reward, 'Daily Check-In Bonus');
+      showToast(`🎉 ₹${reward.toFixed(2)} Wallet Mein Add Ho Gaya!`);
+    };
+
+    window.editUserName = function() {
+      const newName = prompt('Apna Player Name likhein:', userData.name);
+      if (newName && newName.trim()) {
+        userData.name = newName.trim().slice(0, 20);
+        saveUserData();
+        showToast('✅ Player Name Updated!');
+      }
+    };
+
+    window.switchTab = function(tab) {
+      ['home', 'redeem', 'history'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('nav-' + t).className = t === tab
+          ? 'flex flex-col items-center gap-1 text-amber-400'
+          : 'flex flex-col items-center gap-1 text-slate-400 hover:text-white';
+      });
+    };
+
+    // MINI GAMES (Fixed Spin Wheel with Clear ₹ Amounts on Every Slice)
+    const spinPrizes = [
+      { label: '₹0.25', val: 0.25, color: '#f59e0b' },
+      { label: '₹0.50', val: 0.50, color: '#0284c7' },
+      { label: '₹1.00', val: 1.00, color: '#059669' },
+      { label: '₹0.75', val: 0.75, color: '#7c3aed' },
+      { label: '₹1.50', val: 1.50, color: '#db2777' },
+      { label: '₹2.00', val: 2.00, color: '#ea580c' }
+    ];
+
+    window.openGameModal = function(type) {
+      const modal = document.getElementById('gameModal');
+      const body = document.getElementById('gameModalBody');
+      modal.classList.remove('hidden');
+
+      if (type === 'spin') {
+        if (userData.spinLeft <= 0) {
+          body.innerHTML = `<div class="text-center py-6"><p class="text-sm font-extrabold text-amber-400">Aaj ke Spins Khatam!</p><p class="text-xs text-slate-400 mt-1">12:00 AM par phir 5 spins milenge.</p></div>`;
+          return;
+        }
+        body.innerHTML = `
+          <div class="text-center space-y-4">
+            <h3 class="text-base font-extrabold text-white">🎡 FF Lucky Cash Wheel</h3>
+            <div class="relative w-56 h-56 mx-auto">
+              <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 text-white text-2xl drop-shadow">▼</div>
+              <svg id="spinWheelEl" viewBox="0 0 200 200" class="w-full h-full wheel-spin drop-shadow-2xl">
+                ${spinPrizes.map((p, i) => {
+                  const startAngle = i * 60;
+                  const endAngle = (i + 1) * 60;
+                  const x1 = 100 + 95 * Math.cos(Math.PI * (startAngle - 90) / 180);
+                  const y1 = 100 + 95 * Math.sin(Math.PI * (startAngle - 90) / 180);
+                  const x2 = 100 + 95 * Math.cos(Math.PI * (endAngle - 90) / 180);
+                  const y2 = 100 + 95 * Math.sin(Math.PI * (endAngle - 90) / 180);
+                  const midAngle = startAngle + 30;
+                  const tx = 100 + 60 * Math.cos(Math.PI * (midAngle - 90) / 180);
+                  const ty = 100 + 60 * Math.sin(Math.PI * (midAngle - 90) / 180);
+                  return `
+                    <path d="M100,100 L${x1},${y1} A95,95 0 0,1 ${x2},${y2} Z" fill="${p.color}" stroke="#0f172a" stroke-width="2"/>
+                    <text x="${tx}" y="${ty}" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle" dominant-baseline="middle" transform="rotate(${midAngle}, ${tx}, ${ty})">${p.label}</text>
+                  `;
+                }).join('')}
+                <circle cx="100" cy="100" r="22" fill="#0f172a" stroke="#fbbf24" stroke-width="3"/>
+                <text x="100" y="101" fill="#fbbf24" font-size="9" font-weight="800" text-anchor="middle" dominant-baseline="middle">SPIN</text>
+              </svg>
+            </div>
+            <button id="spinStartBtn" onclick="window.runSpinGame()" class="w-full py-3 rounded-xl gold-btn text-slate-950 font-extrabold text-sm">Spin Now (${userData.spinLeft} left)</button>
+          </div>
+        `;
+      } else if (type === 'aim') {
+        if (userData.aimLeft <= 0) {
+          body.innerHTML = `<div class="text-center py-6"><p class="text-sm font-extrabold text-cyan-400">Aaj ka Aim Limit Khatam!</p></div>`;
+          return;
+        }
+        body.innerHTML = `
+          <div class="text-center space-y-3">
+            <h3 class="text-base font-extrabold text-white">🎯 Booyah Headshot Aim</h3>
+            <p class="text-xs text-slate-400">12 seconds mein 8 targets hit karein & ₹0.75 jeetein!</p>
+            <div class="flex justify-between text-xs font-extrabold px-2">
+              <span class="text-amber-400">Hits: <span id="aimHits">0</span>/8</span>
+              <span class="text-rose-400">Time: <span id="aimTimer">12</span>s</span>
+            </div>
+            <div id="aimArena" class="w-full h-48 rounded-2xl bg-slate-900 border border-slate-700 relative overflow-hidden flex items-center justify-center">
+              <button onclick="window.startAimGame()" class="px-5 py-2.5 rounded-xl cyan-btn text-white font-extrabold text-xs">Start Challenge</button>
+            </div>
+          </div>
+        `;
+      } else if (type === 'scratch') {
+        if (userData.scratchLeft <= 0) {
+          body.innerHTML = `<div class="text-center py-6"><p class="text-sm font-extrabold text-emerald-400">Aaj ka Scratch Limit Khatam!</p></div>`;
+          return;
+        }
+        const prizes = [0.25, 0.50, 0.75, 1.00];
+        const won = prizes[Math.floor(Math.random() * prizes.length)];
+        body.innerHTML = `
+          <div class="text-center space-y-4">
+            <h3 class="text-base font-extrabold text-white">💎 Diamond Crate Scratch</h3>
+            <div id="scratchBox" onclick="window.revealScratch(${won})" class="w-full h-36 rounded-2xl emerald-btn flex flex-col items-center justify-center cursor-pointer">
+              <span class="text-3xl mb-1">🎁</span>
+              <span class="text-sm font-extrabold text-slate-950">TAP TO OPEN CRATE</span>
+            </div>
+          </div>
+        `;
+      }
+    };
+
+    window.runSpinGame = function() {
+      const btn = document.getElementById('spinStartBtn');
+      btn.disabled = true;
+      const idx = Math.floor(Math.random() * spinPrizes.length);
+      const sliceCenter = (idx * 60) + 30;
+      const targetRotation = (360 * 5) + (360 - sliceCenter);
+      document.getElementById('spinWheelEl').style.transform = `rotate(${targetRotation}deg)`;
+      setTimeout(() => {
+        userData.spinLeft--;
+        addCash(spinPrizes[idx].val, `Lucky Spin (${spinPrizes[idx].label})`);
+        showToast(`🎡 Aapne Jeeta ${spinPrizes[idx].label}!`);
+        window.closeGameModal();
+      }, 4300);
+    };
+
+    let aimInterval = null;
+    window.startAimGame = function() {
+      let hits = 0;
+      let timeLeft = 12;
+      const arena = document.getElementById('aimArena');
+      function spawnTarget() {
+        const top = Math.floor(Math.random() * 135) + 10;
+        const left = Math.floor(Math.random() * 210) + 10;
+        arena.innerHTML = `<button onclick="window.hitAimTarget()" style="top:${top}px;left:${left}px" class="absolute w-10 h-10 rounded-full bg-rose-500 border-2 border-white flex items-center justify-center text-base shadow-lg active:scale-90">🎯</button>`;
+      }
+      window.hitAimTarget = function() {
+        hits++;
+        document.getElementById('aimHits').textContent = hits;
+        if (hits >= 8) {
+          clearInterval(aimInterval);
+          userData.aimLeft--;
+          addCash(0.75, 'Booyah Headshot Win');
+          showToast('🎯 Booyah! ₹0.75 Added!');
+          window.closeGameModal();
+        } else {
+          spawnTarget();
+        }
+      };
+      spawnTarget();
+      aimInterval = setInterval(() => {
+        timeLeft--;
+        const tEl = document.getElementById('aimTimer');
+        if (tEl) tEl.textContent = timeLeft;
+        if (timeLeft <= 0) {
+          clearInterval(aimInterval);
+          showToast('⏱️ Time Up! Phir se try karein.');
+          window.closeGameModal();
+        }
+      }, 1000);
+    };
+
+    window.revealScratch = function(won) {
+      const box = document.getElementById('scratchBox');
+      box.onclick = null;
+      box.className = 'w-full h-36 rounded-2xl bg-slate-900 border-2 border-emerald-500 flex flex-col items-center justify-center';
+      box.innerHTML = `<span class="text-xs text-emerald-400 font-bold">YOU WON!</span><span class="text-3xl font-extrabold text-white mt-1">₹${won.toFixed(2)}</span>`;
+      userData.scratchLeft--;
+      addCash(won, 'Diamond Crate Scratch');
+      showToast(`💎 ₹${won.toFixed(2)} Wallet Mein Add!`);
+      setTimeout(window.closeGameModal, 1400);
+    };
+
+    window.closeGameModal = function() {
+      clearInterval(aimInterval);
+      document.getElementById('gameModal').classList.add('hidden');
+    };
+
+    // REDEEM FLOW WITH 16-DIGIT CODE SUPPORT
+    window.openRedeemModal = function(item, cost, inputLabel) {
+      const minR = Number(appSettings.minRedeem) || 50;
+      const actualCost = Math.max(cost, minR);
+      if (userData.balance < actualCost) {
+        showToast(`⚠️ Minimum ₹${actualCost} balance hona zaroori hai!`);
+        return;
+      }
+      selectedRedeem = { item, cost: actualCost };
+      document.getElementById('redeemItemTitle').textContent = item;
+      document.getElementById('redeemItemCost').textContent = '₹' + actualCost;
+      document.getElementById('redeemInputLabel').textContent = 'Enter ' + inputLabel;
+      document.getElementById('redeemDestinationInput').value = '';
+      document.getElementById('redeemModal').classList.remove('hidden');
+    };
+
+    window.closeRedeemModal = function() {
+      document.getElementById('redeemModal').classList.add('hidden');
+    };
+
+    window.submitRedeemRequest = async function() {
+      const dest = document.getElementById('redeemDestinationInput').value.trim();
+      if (!dest) {
+        showToast('⚠️ Kripya valid UID / Email dalein!');
+        return;
+      }
+      if (!selectedRedeem || userData.balance < selectedRedeem.cost) return;
+
+      addCash(-selectedRedeem.cost, `Redeem: ${selectedRedeem.item}`);
+
+      // Generate a 16-digit alphanumeric code if instant mode is enabled, or leave for Admin real code
+      const generatedCode = appSettings.autoCodeMode ? generate16DigitCode() : '';
+      const initialStatus = appSettings.autoCodeMode ? 'Approved' : 'Pending';
+
+      try {
+        await addDoc(collection(db, "withdrawals"), {
+          uid: userData.uid,
+          userName: userData.name,
+          item: selectedRedeem.item,
+          amount: selectedRedeem.cost,
+          destination: dest,
+          status: initialStatus,
+          redeemCode: generatedCode,
+          createdAtMs: Date.now(),
+          createdAt: serverTimestamp()
+        });
+      } catch (e) {
+        console.warn("Withdrawal write warning:", e);
+      }
+
+      window.closeRedeemModal();
+      window.switchTab('history');
+      showToast(initialStatus === 'Approved' ? '🎉 16-Digit Redeem Code Generated!' : '✅ Request Sent to Admin!');
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    initFirebaseSync();
+  </script>
+</body>
+</html>
